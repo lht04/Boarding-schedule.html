@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>机场登机行动表 · 智能倒计时</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;900&family=Noto+Sans+SC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080e1a;
+    --surface: #0f1729;
+    --surface-2: #162036;
+    --surface-3: #1c2844;
+    --accent: #e8a838;
+    --accent-dim: rgba(232,168,56,0.12);
+    --accent-glow: rgba(232,168,56,0.06);
+    --green: #3dd68c;
+    --green-dim: rgba(61,214,140,0.1);
+    --red: #e85d5d;
+    --red-dim: rgba(232,93,93,0.1);
+    --text: #e8e4dc;
+    --text-2: #9aa0b4;
+    --text-3: #5a6180;
+    --border: rgba(255,255,255,0.06);
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:'Noto Sans SC',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;line-height:1.6}
+  body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse at 20% 0%,rgba(232,168,56,0.03) 0%,transparent 50%),radial-gradient(ellipse at 80% 100%,rgba(93,168,232,0.02) 0%,transparent 50%);pointer-events:none;z-index:0}
+  .app{position:relative;z-index:1;max-width:820px;margin:0 auto;padding:32px 20px 80px}
+
+  /* Header */
+  .header{text-align:center;margin-bottom:40px;animation:fadeIn .6s ease}
+  .header-icon{font-size:36px;margin-bottom:12px}
+  .header h1{font-family:'Noto Serif SC',serif;font-weight:900;font-size:clamp(24px,5vw,32px);letter-spacing:.04em;background:linear-gradient(135deg,var(--text),var(--accent));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+  .header p{color:var(--text-3);font-size:13px;margin-top:6px;letter-spacing:.1em}
+  .header .divider{width:50px;height:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent);margin:16px auto 0}
+
+  /* Setup */
+  .setup-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:32px;animation:fadeUp .6s ease .1s both}
+  .setup-card h2{font-family:'Noto Serif SC',serif;font-size:18px;font-weight:600;margin-bottom:24px;color:var(--accent)}
+  .form-row{display:flex;gap:20px;align-items:flex-end;flex-wrap:wrap}
+  .form-group{flex:1;min-width:200px}
+  .form-group label{display:block;font-size:13px;color:var(--text-2);margin-bottom:8px}
+  .form-group input[type="datetime-local"]{width:100%;padding:12px 16px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:15px;outline:none;transition:border-color .2s}
+  .form-group input[type="datetime-local"]:focus{border-color:var(--accent)}
+  .form-group input[type="datetime-local"]::-webkit-calendar-picker-indicator{filter:invert(.7)}
+
+  /* Toggle */
+  .toggle-label{display:flex!important;align-items:center;gap:10px;cursor:pointer;font-size:14px!important;color:var(--text)!important;user-select:none;white-space:nowrap}
+  .toggle-label input[type="checkbox"]{display:none}
+  .toggle-switch{width:44px;height:24px;background:var(--surface-3);border-radius:12px;position:relative;transition:background .3s;flex-shrink:0}
+  .toggle-switch::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;background:var(--text-3);border-radius:50%;transition:all .3s}
+  .toggle-label input:checked+.toggle-switch{background:var(--accent)}
+  .toggle-label input:checked+.toggle-switch::after{left:23px;background:#fff}
+
+  /* Preview */
+  .schedule-preview{margin-top:24px;padding:20px;background:var(--surface-2);border-radius:12px;border:1px solid var(--border)}
+  .preview-title{font-size:11px;color:var(--text-3);margin-bottom:12px;text-transform:uppercase;letter-spacing:.1em}
+  .preview-grid{display:flex;flex-direction:column;gap:4px}
+  .preview-item{display:flex;align-items:center;gap:12px;padding:5px 0}
+  .preview-time{font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--accent);width:48px;flex-shrink:0}
+  .preview-name{font-size:13px;color:var(--text-2);flex:1}
+  .preview-dur{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-3);width:44px;text-align:right}
+
+  /* Start btn */
+  .start-btn{width:100%;margin-top:24px;padding:16px;background:linear-gradient(135deg,var(--accent),#c4892a);border:none;border-radius:12px;color:#0b1120;font-family:'Noto Sans SC',sans-serif;font-size:16px;font-weight:700;cursor:pointer;transition:all .3s;letter-spacing:.04em}
+  .start-btn:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(232,168,56,0.2)}
+  .start-btn:active{transform:translateY(0)}
+
+  /* Dashboard */
+  .dashboard{animation:fadeIn .4s ease}
+
+  /* Master bar */
+  .master-bar{display:flex;align-items:center;justify-content:center;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px 0;margin-bottom:24px;animation:fadeUp .5s ease}
+  .master-item{flex:1;text-align:center;padding:0 16px}
+  .master-divider{width:1px;height:36px;background:var(--border)}
+  .master-label{display:block;font-size:10px;color:var(--text-3);text-transform:uppercase;letter-spacing:.1em;margin-bottom:6px}
+  .master-value{font-size:22px;font-weight:700;color:var(--text);transition:color .3s}
+  .master-value.mono{font-family:'JetBrains Mono',monospace}
+  .master-value.positive{color:var(--green)}
+  .master-value.negative{color:var(--red)}
+
+  /* Progress */
+  .progress-track{display:flex;align-items:center;justify-content:center;margin-bottom:28px;padding:0 20px;flex-wrap:wrap;gap:0}
+  .progress-dot{width:10px;height:10px;border-radius:50%;background:var(--surface-3);border:2px solid var(--text-3);transition:all .4s;flex-shrink:0}
+  .progress-dot.active{background:var(--accent);border-color:var(--accent);box-shadow:0 0 10px var(--accent-dim);animation:dotPulse 2s ease infinite}
+  .progress-dot.done{background:var(--green);border-color:var(--green)}
+  .progress-dot.done-late{background:var(--red);border-color:var(--red)}
+  .progress-line{width:20px;height:2px;background:var(--text-3);transition:background .4s;flex-shrink:0}
+  .progress-line.done{background:var(--green)}
+
+  /* Phase Cards */
+  .phases-list{display:flex;flex-direction:column;gap:10px}
+  .phase-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;transition:all .4s ease;border-left:3px solid transparent;opacity:0;animation:fadeUp .4s ease forwards}
+  .phase-card:nth-child(1){animation-delay:.05s}
+  .phase-card:nth-child(2){animation-delay:.1s}
+  .phase-card:nth-child(3){animation-delay:.15s}
+  .phase-card:nth-child(4){animation-delay:.2s}
+  .phase-card:nth-child(5){animation-delay:.25s}
+  .phase-card:nth-child(6){animation-delay:.3s}
+  .phase-card:nth-child(7){animation-delay:.35s}
+  .phase-card:nth-child(8){animation-delay:.4s}
+  .phase-card.pending{opacity:.45}
+  .phase-card.active{opacity:1;border-left-color:var(--accent);box-shadow:0 0 24px var(--accent-glow)}
+  .phase-card.completed{opacity:.8;cursor:pointer}
+  .phase-card.completed:hover{opacity:1}
+  .phase-card.completed.on-time{border-left-color:var(--green)}
+  .phase-card.completed.late{border-left-color:var(--red)}
+  .phase-card.overtime-card{border-left-color:var(--red);animation:overtimePulse 2s ease infinite}
+
+  /* Phase Header */
+  .phase-header{display:flex;align-items:center;gap:12px;padding:16px 18px}
+  .phase-badge{width:40px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:10px;background:var(--surface-2);font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;color:var(--accent);flex-shrink:0;transition:all .3s}
+  .phase-card.completed .phase-badge{color:var(--text-3)}
+  .phase-card.completed.on-time .phase-badge{background:var(--green-dim);color:var(--green)}
+  .phase-card.completed.late .phase-badge{background:var(--red-dim);color:var(--red)}
+  .phase-info{flex:1;min-width:0}
+  .phase-title{font-weight:600;font-size:14px;color:var(--text)}
+  .phase-subtitle{font-size:11px;color:var(--text-3);margin-top:1px}
+  .phase-meta{font-size:10px;color:var(--text-3);margin-top:3px;font-family:'JetBrains Mono',monospace;letter-spacing:.02em}
+
+  /* Timer */
+  .timer-area{text-align:right;flex-shrink:0;min-width:88px}
+  .timer-value{font-family:'JetBrains Mono',monospace;font-size:24px;font-weight:700;color:var(--accent);line-height:1;transition:color .3s}
+  .timer-value.warning{color:#f0c040;animation:timerPulse 1.5s ease infinite}
+  .timer-value.overtime{color:var(--red);animation:blink .8s ease infinite}
+  .timer-label{font-size:9px;color:var(--text-3);margin-top:5px;text-transform:uppercase;letter-spacing:.08em}
+  .timer-result{text-align:right}
+  .timer-result-icon{font-size:18px;line-height:1}
+  .timer-result.saved .timer-result-icon{color:var(--green)}
+  .timer-result.lost .timer-result-icon{color:var(--red)}
+  .timer-result-text{font-family:'JetBrains Mono',monospace;font-size:12px;margin-top:4px;font-weight:600}
+  .timer-result.saved .timer-result-text{color:var(--green)}
+  .timer-result.lost .timer-result-text{color:var(--red)}
+  .timer-result-sub{font-size:10px;color:var(--text-3);margin-top:2px}
+  .timer-ready{font-family:'JetBrains Mono',monospace;font-size:16px;font-weight:700;color:var(--green);animation:dotPulse 2s ease infinite}
+
+  /* Phase Body */
+  .phase-body{display:none;padding:0 18px 16px}
+  .phase-card.active .phase-body{display:block}
+  .phase-card.expanded .phase-body{display:block}
+
+  /* Steps */
+  .steps-list{display:flex;flex-direction:column;gap:2px;margin-bottom:14px}
+  .step-item{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;cursor:pointer;transition:background .2s}
+  .step-item:hover{background:var(--surface-2)}
+  .step-cb{display:none}
+  .step-check{width:18px;height:18px;border:2px solid var(--text-3);border-radius:4px;display:flex;align-items:center;justify-content:center;transition:all .2s;flex-shrink:0;font-size:0;color:transparent}
+  .step-check::after{content:'✓';font-size:11px;font-weight:700}
+  .step-cb:checked+.step-check{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+  .step-content strong{display:block;font-size:13px;font-weight:500;color:var(--text);transition:all .2s}
+  .step-content span{font-size:11px;color:var(--text-3)}
+  .step-cb:checked~.step-content strong{color:var(--text-3)}
+  .step-cb:disabled{pointer-events:none}
+  .step-cb:disabled+.step-check{opacity:.5}
+
+  /* Complete btn */
+  .complete-btn{width:100%;padding:12px;background:var(--surface-2);border:1px solid var(--accent-dim);border-radius:10px;color:var(--accent);font-family:'Noto Sans SC',sans-serif;font-size:14px;font-weight:600;cursor:pointer;transition:all .3s;letter-spacing:.04em}
+  .complete-btn:hover{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+  .complete-btn:active{transform:scale(.98)}
+  .complete-btn.go{background:linear-gradient(135deg,var(--accent),#c4892a);color:#0b1120;border-color:transparent;font-size:16px;padding:14px}
+
+  /* Summary */
+  .summary-panel{margin-top:32px;padding:28px;background:var(--surface);border:1px solid var(--border);border-radius:16px;animation:fadeUp .6s ease}
+  .summary-panel h2{font-family:'Noto Serif SC',serif;font-size:20px;font-weight:600;color:var(--accent);margin-bottom:20px;text-align:center}
+  .summary-grid{display:flex;flex-direction:column;gap:6px}
+  .summary-item{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:8px;background:var(--surface-2)}
+  .summary-item.saved{border-left:3px solid var(--green)}
+  .summary-item.lost{border-left:3px solid var(--red)}
+  .summary-phase{flex:1;font-size:13px;font-weight:500}
+  .summary-actual{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-3)}
+  .summary-delta{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600;min-width:80px;text-align:right}
+  .summary-item.saved .summary-delta{color:var(--green)}
+  .summary-item.lost .summary-delta{color:var(--red)}
+  .summary-total{margin-top:16px;padding:16px;border-radius:10px;text-align:center;font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:700}
+  .summary-total.saved{background:var(--green-dim);color:var(--green)}
+  .summary-total.lost{background:var(--red-dim);color:var(--red)}
+
+  /* Reset */
+  .reset-area{text-align:center;margin-top:24px;animation:fadeUp .4s ease}
+  .reset-btn{padding:10px 24px;background:transparent;border:1px solid var(--border);border-radius:8px;color:var(--text-3);font-family:'Noto Sans SC',sans-serif;font-size:13px;cursor:pointer;transition:all .2s}
+  .reset-btn:hover{border-color:var(--text-2);color:var(--text-2)}
+
+  /* Carryover anim */
+  .co-bounce{animation:coBounce .4s ease}
+  @keyframes coBounce{0%{transform:scale(1)}40%{transform:scale(1.25)}100%{transform:scale(1)}}
+
+  /* Anims */
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes dotPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.85)}}
+  @keyframes timerPulse{0%,100%{opacity:1}50%{opacity:.5}}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+  @keyframes overtimePulse{0%,100%{box-shadow:0 0 0 rgba(232,93,93,0)}50%{box-shadow:0 0 20px rgba(232,93,93,0.12)}}
+
+  /* Responsive */
+  @media(max-width:600px){
+    .app{padding:20px 14px 60px}
+    .setup-card{padding:20px}
+    .form-row{flex-direction:column;gap:16px}
+    .master-bar{flex-direction:column;gap:10px;padding:16px}
+    .master-divider{width:60%;height:1px}
+    .master-value{font-size:24px}
+    .timer-value{font-size:20px}
+    .phase-header{padding:14px;gap:10px}
+    .phase-body{padding:0 14px 14px}
+    .progress-line{width:12px}
+    .summary-item{flex-wrap:wrap;gap:6px}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="header">
+    <div class="header-icon">✈</div>
+    <h1>机场登机行动表</h1>
+    <p>智能倒计时 · 时间管理 · 行程追踪</p>
+    <div class="divider"></div>
+  </header>
+
+  <!-- ===== Setup ===== -->
+  <section id="setupPanel">
+    <div class="setup-card">
+      <h2>设置起飞时间</h2>
+      <div class="form-row">
+        <div class="form-group">
+          <label>起飞时间</label>
+          <input type="datetime-local" id="departureInput">
+        </div>
+        <div class="form-group" style="flex:0 0 auto;padding-bottom:2px">
+          <label class="toggle-label">
+            <input type="checkbox" id="intlCheck">
+            <span class="toggle-switch"></span>
+            <span>国际航班</span>
+          </label>
+        </div>
+      </div>
+      <div id="schedulePreview"></div>
+      <button class="start-btn" id="startBtn">开始倒计时</button>
+    </div>
+  </section>
+
+  <!-- ===== Dashboard ===== -->
+  <section class="dashboard" id="dashboard" style="display:none">
+    <div class="master-bar">
+      <div class="master-item">
+        <span class="master-label">距离起飞</span>
+        <span class="master-value mono" id="masterCD">--:--:--</span>
+      </div>
+      <div class="master-divider"></div>
+      <div class="master-item">
+        <span class="master-label">阶段进度</span>
+        <span class="master-value" id="phaseProg">0 / 0</span>
+      </div>
+      <div class="master-divider"></div>
+      <div class="master-item">
+        <span class="master-label">本轮节余</span>
+        <span class="master-value mono" id="coDisplay">±00:00</span>
+      </div>
+    </div>
+    <div class="progress-track" id="progTrack"></div>
+    <div class="phases-list" id="phasesList"></div>
+    <div id="summaryPanel" style="display:none"></div>
+    <div class="reset-area" id="resetArea" style="display:none">
+      <button class="reset-btn" id="resetBtn">重新开始</button>
+    </div>
+  </section>
+
+</div>
+
+<script>
+/* ===== Phase Data ===== */
+const PHASES = [
+  { title:"抵达机场", sub:"做好出发前的最终确认", icon:"01", dur:30, intl:false,
+    steps:[
+      {t:"确认出发航站楼",d:"查看机票或航司短信确认 T1 / T2"},
+      {t:"核对证件与机票",d:"身份证/护照、机票行程单或电子登机牌"},
+      {t:"到达出发大厅",d:"留意指示牌找到对应值机岛"}
+    ]},
+  { title:"办理值机", sub:"获取登机牌 · 托运行李", icon:"02", dur:20, intl:false,
+    steps:[
+      {t:"办理值机手续",d:"自助值机 / 人工柜台 / 线上值机选座"},
+      {t:"托运行李",d:"将行李放上传送带，领取行李票"},
+      {t:"确认登机口",d:"查看登机牌上的登机口号及屏幕信息"}
+    ]},
+  { title:"安全检查", sub:"随身物品与人身安检", icon:"03", dur:20, intl:false,
+    steps:[
+      {t:"证件查验",d:"出示身份证 + 登机牌"},
+      {t:"物品过 X 光机",d:"电脑、充电宝、液体需单独取出"},
+      {t:"人身安检",d:"通过安检门或手持探测器检查"},
+      {t:"取回随身物品",d:"确认手机、钱包等无遗漏"}
+    ]},
+  { title:"边防检查", sub:"国际航班 · 出入境审核", icon:"04", dur:15, intl:true,
+    steps:[
+      {t:"出境边检",d:"护照+登机牌，采集指纹、拍照、盖章"},
+      {t:"海关申报（如需）",d:"超额现金或限制物品需填写申报单"}
+    ]},
+  { title:"候机等待", sub:"前往登机口 · 休息候机", icon:"05", dur:45, intl:false,
+    steps:[
+      {t:"找到对应登机口",d:"跟随指示牌前往，确认无变更"},
+      {t:"关注航班信息屏",d:"留意延误或登机口变更通知"},
+      {t:"休息与补给",d:"充电、餐食、使用洗手间"}
+    ]},
+  { title:"排队登机", sub:"有序登机 · 对号入座", icon:"06", dur:15, intl:false,
+    steps:[
+      {t:"听到广播叫号",d:"按舱位/区域批次有序排队"},
+      {t:"核验登机牌",d:"在登机口扫码或人工核验"},
+      {t:"入座安放行李",d:"对号入座，行李放入头顶行李舱"}
+    ]},
+  { title:"起飞准备", sub:"安全措施 · 等待起飞", icon:"07", dur:10, intl:false,
+    steps:[
+      {t:"系好安全带",d:"扣紧在腰部位置"},
+      {t:"手机调飞行模式",d:"电子设备关闭或开启飞行模式"},
+      {t:"收起小桌板",d:"打开遮光板，调直座椅靠背"}
+    ]},
+  { title:"起飞", sub:"祝您旅途愉快 ✈", icon:"08", dur:0, intl:false,
+    steps:[
+      {t:"滑行 & 起飞",d:"轻微颠簸属正常现象"},
+      {t:"安全带灯熄灭后",d:"可解开安全带，享受飞行"}
+    ]}
+];
+
+/* ===== State ===== */
+let S = {
+  dep: null, intl: false, phases: [],
+  cur: 0, carry: 0, pStart: 0,
+  done: {}, running: false, iv: null
+};
+let els = {};
+
+/* ===== Init ===== */
+document.addEventListener('DOMContentLoaded', () => {
+  const def = new Date(Date.now() + 3*3600000);
+  els.depInput = document.getElementById('departureInput');
+  els.intlCheck = document.getElementById('intlCheck');
+  els.setup = document.getElementById('setupPanel');
+  els.dash = document.getElementById('dashboard');
+  els.masterCD = document.getElementById('masterCD');
+  els.phaseProg = document.getElementById('phaseProg');
+  els.coDisplay = document.getElementById('coDisplay');
+  els.phasesList = document.getElementById('phasesList');
+  els.progTrack = document.getElementById('progTrack');
+  els.summary = document.getElementById('summaryPanel');
+  els.resetArea = document.getElementById('resetArea');
+
+  els.depInput.value = fmtDT(def);
+  els.depInput.min = fmtDT(new Date(Date.now() - 60000));
+  els.depInput.addEventListener('input', renderPreview);
+  els.intlCheck.addEventListener('change', renderPreview);
+  document.getElementById('startBtn').addEventListener('click', startTimer);
+  document.getElementById('resetBtn').addEventListener('click', resetAll);
+  renderPreview();
+});
+
+/* ===== Preview ===== */
+function renderPreview() {
+  const dep = new Date(els.depInput.value);
+  if (isNaN(dep)) { document.getElementById('schedulePreview').innerHTML=''; return; }
+  const phases = PHASES.filter(p => !p.intl || els.intlCheck.checked);
+  const total = phases.reduce((s,p) => s + p.dur, 0);
+  let cum = 0, html = '<div class="schedule-preview"><div class="preview-title">行程预览</div><div class="preview-grid">';
+  phases.forEach(p => {
+    const t = new Date(dep.getTime() - (total - cum) * 60000);
+    html += `<div class="preview-item"><span class="preview-time">${pad(t.getHours())}:${pad(t.getMinutes())}</span><span class="preview-name">${p.title}</span><span class="preview-dur">${p.dur||'--'}min</span></div>`;
+    cum += p.dur;
+  });
+  html += '</div></div>';
+  document.getElementById('schedulePreview').innerHTML = html;
+}
+
+/* ===== Start ===== */
+function startTimer() {
+  const dep = new Date(els.depInput.value);
+  if (isNaN(dep)) return alert('请输入有效的起飞时间');
+  if (dep.getTime() < Date.now()) return alert('起飞时间不能早于当前时间');
+
+  S.dep = dep;
+  S.intl = els.intlCheck.checked;
+  S.phases = PHASES.filter(p => !p.intl || S.intl);
+  S.cur = 0;
+  S.carry = 0;
+  S.done = {};
+  S.running = true;
+  S.pStart = Date.now();
+
+  calcLatest();
+  els.setup.style.display = 'none';
+  els.dash.style.display = 'block';
+  renderProgress();
+  renderCards();
+  updateCarry();
+  S.iv = setInterval(tick, 200);
+  tick();
+}
+
+function calcLatest() {
+  const p = S.phases, total = p.reduce((s,v) => s + v.dur, 0);
+  let cum = 0;
+  p.forEach((v,i) => { v.latest = new Date(S.dep.getTime() - (total - cum) * 60000); cum += v.dur; });
+}
+
+/* ===== Tick ===== */
+function tick() {
+  if (!S.running) return;
+  const now = Date.now();
+
+  // Master countdown
+  const mRem = Math.max(0, (S.dep.getTime() - now) / 1000);
+  els.masterCD.textContent = fmtTime(mRem);
+
+  // Phase countdown
+  if (S.cur < S.phases.length) {
+    const ph = S.phases[S.cur];
+    if (ph.dur > 0) {
+      const elapsed = (now - S.pStart) / 1000;
+      const budget = ph.dur * 60 + S.carry;
+      const rem = budget - elapsed;
+      const tv = document.querySelector(`#pc-${S.cur} .timer-value`);
+      if (tv) {
+        tv.textContent = fmtTime(Math.abs(rem));
+        tv.classList.toggle('overtime', rem < 0);
+        tv.classList.toggle('warning', rem >= 0 && rem < 120);
+        const card = document.getElementById(`pc-${S.cur}`);
+        if (card) card.classList.toggle('overtime-card', rem < 0);
+      }
+      const tl = document.querySelector(`#pc-${S.cur} .timer-label`);
+      if (tl) tl.textContent = rem < 0 ? '已超时' : '剩余时间';
+    }
+  }
+}
+
+/* ===== Complete Phase ===== */
+function completePhase() {
+  if (!S.running || S.cur >= S.phases.length) return;
+  const ph = S.phases[S.cur];
+  const now = Date.now();
+
+  // Check unchecked steps
+  const cbs = document.querySelectorAll(`#pc-${S.cur} .step-cb`);
+  const unchecked = Array.from(cbs).filter(c => !c.checked).length;
+  if (unchecked > 0 && ph.dur > 0) {
+    if (!confirm(`还有 ${unchecked} 个步骤未勾选，确定完成此阶段？`)) return;
+  }
+
+  let delta = 0;
+  if (ph.dur > 0) {
+    const elapsed = (now - S.pStart) / 1000;
+    const budget = ph.dur * 60 + S.carry;
+    delta = budget - elapsed;
+  }
+
+  S.done[S.cur] = { delta, actual: ph.dur > 0 ? (now - S.pStart)/1000 : 0 };
+  S.carry = delta;
+
+  // Update card
+  const card = document.getElementById(`pc-${S.cur}`);
+  card.classList.remove('active','overtime-card');
+  card.classList.add('completed', delta >= 0 ? 'on-time' : 'late');
+
+  const ta = card.querySelector('.timer-area');
+  const absD = fmtTime(Math.abs(delta));
+  if (ph.dur > 0) {
+    ta.innerHTML = `<div class="timer-result ${delta>=0?'saved':'lost'}">
+      <div class="timer-result-icon">${delta>=0?'✓':'⚠'}</div>
+      <div class="timer-result-text">${delta>=0?'节余':'超时'} ${absD}</div>
+      <div class="timer-result-sub">用时 ${fmtTime(S.done[S.cur].actual)}</div>
+    </div>`;
+  } else {
+    ta.innerHTML = `<div class="timer-result saved"><div class="timer-result-icon">✈</div><div class="timer-result-text">已起飞</div></div>`;
+  }
+
+  // Disable steps & hide btn
+  cbs.forEach(c => { c.checked = true; c.disabled = true; });
+  const btn = card.querySelector('.complete-btn');
+  if (btn) btn.style.display = 'none';
+
+  // Update carry display
+  updateCarry();
+
+  // Next phase
+  S.cur++;
+  S.pStart = Date.now();
+
+  if (S.cur >= S.phases.length) {
+    S.running = false;
+    clearInterval(S.iv);
+    showSummary();
+  } else {
+    const nc = document.getElementById(`pc-${S.cur}`);
+    nc.classList.remove('pending');
+    nc.classList.add('active');
+    const nb = nc.querySelector('.complete-btn');
+    if (nb) nb.style.display = 'block';
+    nc.scrollIntoView({ behavior:'smooth', block:'center' });
+  }
+  updateProgress();
+}
+
+/* ===== Toggle Body ===== */
+function toggleBody(i) {
+  const card = document.getElementById(`pc-${i}`);
+  if (card.classList.contains('completed')) card.classList.toggle('expanded');
+}
+
+/* ===== Render Cards ===== */
+function renderCards() {
+  const c = els.phasesList;
+  c.innerHTML = '';
+  S.phases.forEach((ph, i) => {
+    const isFirst = i === 0;
+    const ls = ph.latest;
+    const lsStr = ph.dur > 0 ? `${pad(ls.getHours())}:${pad(ls.getMinutes())}` : '—';
+    const card = document.createElement('div');
+    card.className = `phase-card ${isFirst ? 'active' : 'pending'}`;
+    card.id = `pc-${i}`;
+
+    const stepsHTML = ph.steps.map((st, si) =>
+      `<label class="step-item"><input type="checkbox" class="step-cb" data-p="${i}" data-s="${si}"><span class="step-check"></span><div class="step-content"><strong>${st.t}</strong><span>${st.d}</span></div></label>`
+    ).join('');
+
+    const timerHTML = ph.dur > 0
+      ? `<div class="timer-value">${pad(ph.dur)}:00</div><div class="timer-label">${isFirst?'倒计时中':'等待开始'}</div>`
+      : `<div class="timer-ready">READY</div><div class="timer-label">等待起飞</div>`;
+
+    const btnText = ph.dur > 0 ? '完成此阶段 →' : '🛫 确认起飞！';
+    const btnClass = ph.dur > 0 ? 'complete-btn' : 'complete-btn go';
+
+    card.innerHTML = `
+      <div class="phase-header" onclick="toggleBody(${i})">
+        <div class="phase-badge">${ph.icon}</div>
+        <div class="phase-info">
+          <div class="phase-title">${ph.title}</div>
+          <div class="phase-subtitle">${ph.sub}</div>
+          <div class="phase-meta">最晚 ${lsStr} · 预算 ${ph.dur||0} 分钟</div>
+        </div>
+        <div class="timer-area">${timerHTML}</div>
+      </div>
+      <div class="phase-body">
+        <div class="steps-list">${stepsHTML}</div>
+        <button class="${btnClass}" style="${isFirst?'':'display:none'}" onclick="event.stopPropagation();completePhase()">${btnText}</button>
+      </div>`;
+    c.appendChild(card);
+  });
+}
+
+/* ===== Progress ===== */
+function renderProgress() {
+  const t = els.progTrack;
+  t.innerHTML = '';
+  S.phases.forEach((_, i) => {
+    const d = document.createElement('div');
+    d.className = 'progress-dot' + (i===0?' active':'');
+    d.id = `dot-${i}`;
+    t.appendChild(d);
+    if (i < S.phases.length - 1) {
+      const l = document.createElement('div');
+      l.className = 'progress-line';
+      l.id = `line-${i}`;
+      t.appendChild(l);
+    }
+  });
+}
+
+function updateProgress() {
+  const total = S.phases.length;
+  const done = Object.keys(S.done).length;
+  els.phaseProg.textContent = `${done} / ${total}`;
+  S.phases.forEach((_, i) => {
+    const dot = document.getElementById(`dot-${i}`);
+    if (!dot) return;
+    dot.className = 'progress-dot';
+    if (S.done[i]) dot.classList.add(S.done[i].delta >= 0 ? 'done' : 'done-late');
+    else if (i === S.cur) dot.classList.add('active');
+  });
+  S.phases.forEach((_, i) => {
+    const ln = document.getElementById(`line-${i}`);
+    if (ln) ln.className = 'progress-line' + (S.done[i] ? ' done' : '');
+  });
+}
+
+/* ===== Carryover ===== */
+function updateCarry() {
+  const el = els.coDisplay;
+  const s = S.carry;
+  const abs = fmtTime(Math.abs(s));
+  if (s >= 0) { el.textContent = '+' + abs; el.className = 'master-value mono positive'; }
+  else { el.textContent = '-' + abs; el.className = 'master-value mono negative'; }
+  el.classList.remove('co-bounce');
+  void el.offsetWidth;
+  el.classList.add('co-bounce');
+}
+
+/* ===== Summary ===== */
+function showSummary() {
+  const p = els.summary;
+  p.style.display = 'block';
+  let totalD = 0;
+  let h = '<div class="summary-panel"><h2>行程完成总结</h2><div class="summary-grid">';
+  S.phases.forEach((ph, i) => {
+    const c = S.done[i]; if (!c) return;
+    totalD += c.delta;
+    const absD = fmtTime(Math.abs(c.delta));
+    h += `<div class="summary-item ${c.delta>=0?'saved':'lost'}">
+      <div class="summary-phase">${ph.icon} ${ph.title}</div>
+      <div class="summary-actual">用时 ${fmtTime(c.actual)}</div>
+      <div class="summary-delta">${c.delta>=0?'节余':'超时'} ${absD}</div>
+    </div>`;
+  });
+  h += '</div>';
+  const tAbs = fmtTime(Math.abs(totalD));
+  h += `<div class="summary-total ${totalD>=0?'saved':'lost'}">总计${totalD>=0?'节余':'超时'} ${tAbs}</div></div>`;
+  p.innerHTML = h;
+  els.resetArea.style.display = 'block';
+  p.scrollIntoView({ behavior:'smooth', block:'center' });
+}
+
+/* ===== Reset ===== */
+function resetAll() {
+  if (S.iv) clearInterval(S.iv);
+  S.running = false;
+  els.setup.style.display = 'block';
+  els.dash.style.display = 'none';
+  els.summary.style.display = 'none';
+  els.resetArea.style.display = 'none';
+  const def = new Date(Date.now() + 3*3600000);
+  els.depInput.value = fmtDT(def);
+  renderPreview();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* ===== Utilities ===== */
+function fmtTime(sec) {
+  const a = Math.abs(Math.floor(sec));
+  const h = Math.floor(a/3600), m = Math.floor((a%3600)/60), s = a%60;
+  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+}
+function pad(n) { return String(n).padStart(2,'0'); }
+function fmtDT(d) {
+  return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());
+}
+</script>
+</body>
+</html>
